@@ -2,7 +2,6 @@
 set -eu
 
 REPOSITORY=quilltopia/quilltopia
-ARCHIVE=quilltopia-aarch64-apple-darwin.tar.gz
 
 fail() {
   printf 'quilltopia-installer: %s\n' "$*" >&2
@@ -11,13 +10,13 @@ fail() {
 
 usage() {
   printf '%s\n' \
-    'Usage: install.sh [--version TAG] [--force] [--install-root PATH] [--remove-quarantine]' \
-    'Install the latest stable release or an exact --version TAG for Apple Silicon macOS 26+.'
+    'Usage: install.sh [--version TAG] [--force] [--install-root PATH] [--keep-quarantine | --remove-quarantine]' \
+    'Install the latest stable release or an exact --version TAG for Apple Silicon macOS 26+ or x86_64 Linux (glibc).'
 }
 
 VERSION=
 install_force=0
-remove_quarantine=0
+remove_quarantine=1
 has_install_root=0
 install_root=
 while [ "$#" -gt 0 ]; do
@@ -28,6 +27,7 @@ while [ "$#" -gt 0 ]; do
       VERSION=$2
       shift 2 ;;
     --force) install_force=1; shift ;;
+    --keep-quarantine) remove_quarantine=0; shift ;;
     --remove-quarantine) remove_quarantine=1; shift ;;
     --install-root)
       [ "$#" -ge 2 ] && [ -n "$2" ] || fail '--install-root needs a path'
@@ -47,17 +47,28 @@ fi
 if [ "$has_install_root" -eq 1 ]; then
   set -- "$@" --install-root "$install_root"
 fi
-for required_command in gh tar shasum mktemp uname sw_vers sed; do
+platform="$(uname -s)/$(uname -m)"
+case "$platform" in
+  Darwin/arm64)
+    ARCHIVE=quilltopia-aarch64-apple-darwin.tar.gz
+    macos_major=$(sw_vers -productVersion)
+    [ "${macos_major%%.*}" -ge 26 ] || fail 'macOS 26 or newer is required'
+    checksum_command='shasum'
+    ;;
+  Linux/x86_64)
+    ARCHIVE=quilltopia-x86_64-unknown-linux-gnu.tar.gz
+    remove_quarantine=0
+    checksum_command='sha256sum'
+    ;;
+  *) fail "unsupported platform: $platform (requires Apple Silicon macOS 26+ or x86_64 Linux with glibc)" ;;
+esac
+for required_command in gh tar "$checksum_command" mktemp; do
   command -v "$required_command" >/dev/null 2>&1 \
     || fail "$required_command not found on PATH"
 done
 if [ "$remove_quarantine" -eq 1 ]; then
   command -v xattr >/dev/null 2>&1 || fail 'xattr not found on PATH'
 fi
-[ "$(uname -s)" = Darwin ] || fail 'macOS is required'
-[ "$(uname -m)" = arm64 ] || fail 'Apple Silicon is required'
-macos_major=$(sw_vers -productVersion | sed 's/\..*//')
-[ "$macos_major" -ge 26 ] || fail 'macOS 26 or newer is required'
 
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/quilltopia-installer.XXXXXX")
 keep_suite=0
@@ -85,9 +96,12 @@ gh release download "$VERSION" --repo "$REPOSITORY" \
 printf 'Verifying SHA-256…\n'
 (
   cd "$work_dir"
-  shasum -a 256 -c "$ARCHIVE.sha256"
+  case "$checksum_command" in
+    shasum) shasum -a 256 -c "$ARCHIVE.sha256" ;;
+    sha256sum) sha256sum -c "$ARCHIVE.sha256" ;;
+  esac
 )
-tar -xzf "$work_dir/$ARCHIVE" -C "$work_dir"
+tar -xzpf "$work_dir/$ARCHIVE" -C "$work_dir"
 [ -f "$work_dir/quilltopia/install.sh" ] || fail 'archive lacks quilltopia/install.sh'
 
 # Preserve the independent recovery binary if installation fails or is interrupted.
