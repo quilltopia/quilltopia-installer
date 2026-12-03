@@ -101,7 +101,7 @@ printf 'Verifying SHA-256…\n'
     sha256sum) sha256sum -c "$ARCHIVE.sha256" ;;
   esac
 )
-tar -xzf "$work_dir/$ARCHIVE" -C "$work_dir"
+tar -xzpf "$work_dir/$ARCHIVE" -C "$work_dir"
 [ -f "$work_dir/quilltopia/install.sh" ] || fail 'archive lacks quilltopia/install.sh'
 
 # Preserve the independent recovery binary if installation fails or is interrupted.
