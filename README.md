@@ -11,8 +11,7 @@
 curl -fsSL https://raw.githubusercontent.com/quilltopia/quilltopia-installer/refs/heads/main/install.sh | sh -s -- --force
 ```
 
-这条命令跳过交互确认。macOS 上还会在校验、解压后清除 suite 的 `com.apple.quarantine`。
-如需交互确认且保留 quarantine，下载脚本后运行 `./install.sh --keep-quarantine`。
+这条命令跳过交互确认。如需交互确认，下载脚本后运行 `./install.sh`。
 
 脚本先用 `gh release view` 解析最新正式 Release 的 tag，再使用 `gh release download` 下载该版本的
 `quilltopia-aarch64-apple-darwin.tar.gz` （macOS）或 `quilltopia-x86_64-unknown-linux-gnu.tar.gz`（Linux），以及所选包的 `.sha256` 文件，校验 SHA-256 后解压，
@@ -36,9 +35,8 @@ curl -fsSL https://raw.githubusercontent.com/quilltopia/quilltopia-installer/ref
 ./install.sh --install-root "$HOME/Applications/quilltopia"
 ```
 
-macOS 默认递归清除 suite 的 `com.apple.quarantine`，保留其它扩展属性，并执行包内签名检查。
-使用 `--keep-quarantine` 可保留该属性。旧命令中的 `--remove-quarantine` 仍然有效。
-清除失败时安装停止并保留 suite。Linux 接受这两个参数并跳过扩展属性处理。
+macOS 默认在校验、解压后递归清除 suite 的 `com.apple.quarantine`。如需保留该属性，传入 `--keep-quarantine`。
+其它扩展属性会保留，包内签名检查仍会执行。清除失败时安装停止并保留 suite。Linux 跳过扩展属性处理。
 
 默认安装到 `~/.quilltopia`。安装和恢复行为以目标版本的
 [安装说明](https://github.com/quilltopia/quilltopia/blob/main/INSTALL.md) 为准。
